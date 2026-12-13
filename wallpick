@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Wallpaper picker: resident Quickshell carousel (~/.config/quickshell/wallpick), sets via Noctalia.
+# Each call toggles it (bind to Alt+W). First call starts the daemon; later calls only show/hide it.
+# Opens on the Light/Dark tab matching the current theme mode; Up/Down switch All/Light/Dark.
+set -euo pipefail
+shell="$HOME/.config/quickshell/wallpick"
+dir="${WALL_DIR:-$HOME/Pictures/wallpapers}"
+cache="$HOME/.cache/wallpick"
+mkdir -p "$cache"
+
+# Show first (instant); refresh index after, picked up on next open.
+if [[ ${1:-} != --index ]]; then
+  cur="$(noctalia msg wallpaper-get 2>/dev/null || true)"
+  mode="$(noctalia msg theme-mode-get 2>/dev/null || echo all)"
+  qs -p "$shell" ipc call wallpick toggle "$cur" "$mode" 2>/dev/null ||
+    WALLPICK_SHOW=1 WALLPICK_CURRENT="$cur" WALLPICK_MODE="$mode" qs -p "$shell" -d >/dev/null 2>&1
+fi
+
+# Index + thumbnails; only missing thumbs are generated (in parallel, in background).
+# ponytail: thumb name = path; replaced-in-place file keeps old thumb, delete ~/.cache/wallpick to refresh
+missing=()
+pairs=()
+while IFS= read -r -d '' f; do
+  t="$cache/${f//\//+}.jpg"
+  [[ -f $t ]] || missing+=("$f" "$t")
+  pairs+=("$t" "$f")
+done < <(find "$dir" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 | sort -z)
+if ((${#missing[@]})); then
+  printf '%s\0' "${missing[@]}" |
+    VIPS_WARNING=0 xargs -0 -n2 -P"$(nproc)" sh -c 'vipsthumbnail "$0" -s 1280x720 -o "$1[Q=85]" 2>/dev/null || true'
+fi
+
+# Light/dark tag = mean brightness of the thumb (0-255), cached next to it.
+# ponytail: plain average, threshold 128; a folder named light/ or dark/ overrides it.
+for ((i = 0; i < ${#pairs[@]}; i += 2)); do
+  t=${pairs[i]}
+  [[ -f $t.lum || ! -f $t ]] || VIPS_WARNING=0 vips avg "$t" > "$t.lum" 2>/dev/null || true
+done
+for ((i = 0; i < ${#pairs[@]}; i += 2)); do
+  t=${pairs[i]} f=${pairs[i+1]}
+  case "/${f,,}" in
+    */light/*) tone=light ;;
+    */dark/*) tone=dark ;;
+    *) lum=$(cat "$t.lum" 2>/dev/null || echo 0); tone=$(awk -v l="$lum" 'BEGIN{print (l >= 128 ? "light" : "dark")}') ;;
+  esac
+  printf '%s\t%s\t%s\n' "$t" "$f" "$tone"
+done > "$cache/list.tsv.new"
+mv "$cache/list.tsv.new" "$cache/list.tsv"
