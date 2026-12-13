@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="assets/wallpick.svg" width="80" alt="wallpick icon">
-
-# wallpick
+<img src="docs/banner.png" width="100%" alt="wallpick: scroll, search and apply your wallpaper on Linux and Windows">
 
 **A full screen wallpaper carousel for Linux and Windows.** Scroll, search, apply.
 
