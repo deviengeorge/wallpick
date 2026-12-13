@@ -13,7 +13,7 @@ public sealed class SettingsWindow : Window
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly PickerWindow picker;
     readonly Config config;
-    readonly StackPanel page = new() { Spacing = 6, Padding = new Thickness(24, 8, 24, 24), MaxWidth = 720 };
+    readonly StackPanel page = new() { Spacing = 6, Padding = new Thickness(24, 8, 24, 24) };
 
     public SettingsWindow(PickerWindow picker)
     {
@@ -22,7 +22,8 @@ public sealed class SettingsWindow : Window
         Title = "wallpick settings";
         SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "wallpick.ico"));
-        AppWindow.Resize(new SizeInt32(1000, 720));
+        var scale = Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        AppWindow.Resize(new SizeInt32((int)(1000 * scale), (int)(720 * scale)));
 
         var navigation = new NavigationView
         {
@@ -31,7 +32,7 @@ public sealed class SettingsWindow : Window
             PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
             OpenPaneLength = 220,
             IsPaneToggleButtonVisible = false,
-            Content = new ScrollViewer { Content = page },
+            Content = new ScrollViewer { Content = page, HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
         };
         foreach (var (name, glyph) in new[] { ("General", ""), ("Appearance", ""), ("Background", ""), ("Animation", "") })
             navigation.MenuItems.Add(new NavigationViewItem { Content = name, Icon = new FontIcon { Glyph = glyph } });

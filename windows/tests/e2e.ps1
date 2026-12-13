@@ -34,7 +34,9 @@ function Check($ok, $what) { if ($ok) { Write-Host "PASS $what" } else { Write-H
 $app = Start-Process $Exe -PassThru
 Start-Sleep 15
 Check (-not $app.HasExited) 'app stays running in the tray'
-Keys '%w' 5
+Keys '%w' 1
+Shot '1a-opening'
+Start-Sleep 8
 Shot '1-picker'
 Keys '{RIGHT}'
 Keys '^f'

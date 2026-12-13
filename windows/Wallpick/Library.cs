@@ -55,6 +55,7 @@ public sealed class Library(Config config)
             {
                 try
                 {
+                    if (!Complete(path)) throw new InvalidDataException("file is cut off");
                     var (luma, accent) = await Measure(path);
                     parts = [path, stamp, luma.ToString("0", CultureInfo.InvariantCulture), accent];
                 }
@@ -75,7 +76,28 @@ public sealed class Library(Config config)
         return walls;
     }
 
-    // Decodes the whole image, so a truncated file throws here instead of showing as a black card.
+    // Windows decodes cut-off files without complaint (grey bottom half), so check the file structure.
+    static bool Complete(string path)
+    {
+        var d = File.ReadAllBytes(path).AsSpan();
+        if (d is [0xFF, 0xD8, ..])
+        {
+            var i = 2;
+            while (i + 3 < d.Length && d[i] == 0xFF)
+            {
+                if (d[i + 1] == 0xFF) { i++; continue; }
+                // skip header segments (an EXIF thumbnail has its own end marker), then look for ours
+                if (d[i + 1] == 0xDA) return d[i..].IndexOf([(byte)0xFF, (byte)0xD9]) >= 0;
+                i += 2 + (d[i + 2] << 8 | d[i + 3]);
+            }
+            return false;
+        }
+        if (d is [0x89, 0x50, 0x4E, 0x47, ..]) return d.LastIndexOf("IEND"u8) >= 0;
+        if (d.Length > 12 && d.StartsWith("RIFF"u8)) return BitConverter.ToUInt32(d[4..8]) + 8L <= d.Length;
+        return true;
+    }
+
+    // Decodes the image, so anything unreadable throws here.
     static async Task<(double Luma, string Accent)> Measure(string path)
     {
         using var file = File.OpenRead(path);

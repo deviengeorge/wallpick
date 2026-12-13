@@ -71,6 +71,7 @@ public sealed class PickerWindow : Window
         presenter.IsResizable = false;
         AppWindow.SetPresenter(presenter);
         AppWindow.IsShownInSwitchers = false;
+        Native.SetWindowLong(hwnd, -16, unchecked((int)0x80000000)); // WS_POPUP: no frame edge at all
         int square = 1, noBorder = unchecked((int)0xFFFFFFFE);
         Native.DwmSetWindowAttribute(hwnd, 33, ref square, 4);
         Native.DwmSetWindowAttribute(hwnd, 34, ref noBorder, 4);
