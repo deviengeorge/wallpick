@@ -4,7 +4,7 @@
 
 # wallpick
 
-**A full screen wallpaper carousel for Linux.** Scroll, search, apply.
+**A full screen wallpaper carousel for Linux and Windows.** Scroll, search, apply.
 
 Built with [Quickshell](https://quickshell.org). Works with Hyprland, Sway, Niri, river, KDE Plasma and other layer-shell desktops.
 
@@ -31,6 +31,19 @@ bind = ALT, W, exec, ~/.local/bin/wallpick
 -- hyprland.lua
 hl.bind("ALT + W", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/wallpick"))
 ```
+
+## Windows 10 and 11
+
+A native WinUI 3 version lives in [`windows/`](windows): same carousel, plus a tray icon and a settings window.
+
+<img src="docs/windows.png" width="100%" alt="wallpick on Windows showing the wallpaper carousel">
+
+```powershell
+irm https://raw.githubusercontent.com/deviengeorge/wallpick/main/windows/install.ps1 | iex
+```
+
+Put images in `Pictures\wallpapers`, then press `Alt` + `W`. Shortcut, folder and look are in the tray icon's **Settings**. Keys are the same as below.
+To remove it: exit from the tray, then delete `%LOCALAPPDATA%\Programs\wallpick` and `%APPDATA%\wallpick`.
 
 ## Controls
 

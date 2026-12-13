@@ -71,7 +71,6 @@ public sealed class PickerWindow : Window
         presenter.IsResizable = false;
         AppWindow.SetPresenter(presenter);
         AppWindow.IsShownInSwitchers = false;
-        Native.SetWindowLong(hwnd, -16, unchecked((int)0x80000000)); // WS_POPUP: no frame edge at all
         int square = 1, noBorder = unchecked((int)0xFFFFFFFE);
         Native.DwmSetWindowAttribute(hwnd, 33, ref square, 4);
         Native.DwmSetWindowAttribute(hwnd, 34, ref noBorder, 4);
@@ -162,6 +161,9 @@ public sealed class PickerWindow : Window
         CompositionTarget.Rendering += Frame;
         AppWindow.Show();
         Activate();
+        // WS_POPUP | WS_VISIBLE after showing: the presenter restores a frame style, which leaves a light edge
+        Native.SetWindowLong(hwnd, -16, unchecked((int)0x90000000));
+        Native.SetWindowPos(hwnd, -1, screen.X, screen.Y, screen.Width, screen.Height, 0x0020);
         Native.SetForegroundWindow(hwnd);
         search.Focus(FocusState.Programmatic);
         _ = library.ScanAsync();

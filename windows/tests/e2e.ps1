@@ -40,6 +40,9 @@ Start-Sleep 8
 Shot '1-picker'
 Start-Sleep 6
 Shot '1b-later'
+Keys '{UP}' 4
+Shot '1c-all'
+Keys '{DOWN}' 3
 Keys '{RIGHT}'
 Keys '^f'
 Shot '2-favorite'
