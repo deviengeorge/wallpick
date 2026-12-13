@@ -161,13 +161,13 @@ ShellRoot {
                     id: first
                     anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true
                     opacity: backdrop.flip ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: root.ms(450) } }
+                    Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
                 }
                 Image {
                     id: second
                     anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true
                     opacity: backdrop.flip ? 0 : 1
-                    Behavior on opacity { NumberAnimation { duration: root.ms(450) } }
+                    Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
                 }
             }
             MultiEffect {
@@ -288,7 +288,7 @@ ShellRoot {
                 highlightRangeMode: ListView.StrictlyEnforceRange
                 preferredHighlightBegin: (width - root.bigW) / 2
                 preferredHighlightEnd: (width + root.bigW) / 2
-                highlightMoveDuration: root.opening ? 0 : root.ms(420)
+                highlightMoveDuration: root.opening ? 0 : root.ms(200)
                 cacheBuffer: 1600
                 scale: stage.opacity * 0.03 + 0.97
 
@@ -324,7 +324,7 @@ ShellRoot {
                     }
                     height: ListView.view.height
                     z: cur ? 2 : 1
-                    Behavior on width { enabled: !root.opening; NumberAnimation { duration: root.ms(420); easing.type: Easing.OutQuint } }
+                    Behavior on width { enabled: !root.opening; NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
 
                     // Parallelogram clip; image inside is counter-skewed so it stays straight
                     ClippingRectangle {
@@ -346,7 +346,7 @@ ShellRoot {
                             asynchronous: true
                             sourceSize.height: 720
                             property real rest: card.cur ? 1.0 : 1.08
-                            Behavior on rest { NumberAnimation { duration: root.ms(600); easing.type: Easing.OutQuint } }
+                            Behavior on rest { NumberAnimation { duration: root.ms(300); easing.type: Easing.OutQuint } }
                             scale: rest + card.drift
                             transform: Matrix4x4 {
                                 matrix: Qt.matrix4x4(1, -root.skew, 0, root.skew * slant.height / 2,
@@ -357,13 +357,13 @@ ShellRoot {
                             anchors.fill: parent
                             color: "black"
                             opacity: card.cur ? 0 : (hover.hovered ? 0.25 : 0.5)
-                            Behavior on opacity { NumberAnimation { duration: 280 } }
+                            Behavior on opacity { NumberAnimation { duration: root.ms(180) } }
                         }
                         Rectangle {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                             height: 200
                             opacity: card.cur ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 320 } }
+                            Behavior on opacity { NumberAnimation { duration: root.ms(180) } }
                             gradient: Gradient {
                                 GradientStop { position: 0; color: "transparent" }
                                 GradientStop { position: 1; color: "#d0000000" }
@@ -374,7 +374,7 @@ ShellRoot {
                             color: "transparent"
                             border.width: 3; border.color: root.accent; radius: slant.radius
                             opacity: card.cur ? 0.85 : 0
-                            Behavior on opacity { NumberAnimation { duration: 320 } }
+                            Behavior on opacity { NumberAnimation { duration: root.ms(180) } }
                         }
                     }
 
@@ -391,8 +391,8 @@ ShellRoot {
                         anchors.bottomMargin: card.cur ? 30 : 10
                         opacity: card.cur ? 1 : 0
                         spacing: 4
-                        Behavior on opacity { NumberAnimation { duration: 300 } }
-                        Behavior on anchors.bottomMargin { NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+                        Behavior on opacity { NumberAnimation { duration: root.ms(180) } }
+                        Behavior on anchors.bottomMargin { NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
                         Text {
                             text: card.modelData.folder.toUpperCase()
                             color: "#bbffffff"; font.pixelSize: 12; font.letterSpacing: 3; font.weight: Font.DemiBold
@@ -414,8 +414,8 @@ ShellRoot {
                         width: card.cur ? badgeRow.implicitWidth + 24 : 30
                         color: light ? "#f2ffffff" : "#d9101014"
                         border.color: light ? "#22000000" : "#33ffffff"; border.width: 1
-                        Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
-                        Behavior on anchors.leftMargin { NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+                        Behavior on width { NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
+                        Behavior on anchors.leftMargin { NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
                         Row {
                             id: badgeRow
                             anchors.centerIn: parent
