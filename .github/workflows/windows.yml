@@ -28,3 +28,12 @@ jobs:
         run: |
           Compress-Archive out\* wallpick-win-x64.zip
           gh release create $env:GITHUB_REF_NAME wallpick-win-x64.zip --title "wallpick for Windows $env:GITHUB_REF_NAME" --notes "Install: irm https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/main/windows/install.ps1 | iex"
+      - name: Published one-liner installs and starts
+        if: github.event_name == 'workflow_dispatch'
+        shell: powershell
+        run: |
+          Get-Process wallpick -ErrorAction SilentlyContinue | Stop-Process -Force
+          irm https://raw.githubusercontent.com/deviengeorge/wallpick/main/windows/install.ps1 | iex
+          Start-Sleep 15
+          if (-not (Get-Process wallpick -ErrorAction SilentlyContinue)) { throw 'not running' }
+          Write-Host 'PASS one-liner install'
