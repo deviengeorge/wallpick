@@ -164,7 +164,11 @@ public sealed class PickerWindow : Window
         // WS_POPUP | WS_VISIBLE after showing: the presenter restores a frame style, which leaves a light edge
         Native.SetWindowLong(hwnd, -16, unchecked((int)0x90000000));
         Native.SetWindowLong(hwnd, -20, 0x88); // tool window + topmost: drops the 3D edge styles
-        Native.SetWindowPos(hwnd, -1, screen.X, screen.Y, screen.Width, screen.Height, 0x0020);
+        // Windows keeps a few pixels of light frame whatever the style says: make the window bigger
+        // than the screen and clip it to the screen, so the frame is never drawn (nor spills sideways).
+        const int edge = 4;
+        Native.SetWindowPos(hwnd, -1, screen.X - edge, screen.Y - edge, screen.Width + 2 * edge, screen.Height + 2 * edge, 0x0020);
+        Native.SetWindowRgn(hwnd, Native.CreateRectRgn(edge, edge, screen.Width + edge, screen.Height + edge), true);
         Native.SetForegroundWindow(hwnd);
         search.Focus(FocusState.Programmatic);
         _ = library.ScanAsync();
