@@ -37,9 +37,12 @@ hl.bind("ALT + W", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/wallpick"))
 | Action | Input |
 |---|---|
 | Browse | Mouse wheel, touchpad swipe, `←` `→`, `Tab` |
-| All / Light / Dark | `↑` `↓` or click a tab |
+| All / Light / Dark / Favorites | `↑` `↓` or click a tab |
 | Search | Just type |
-| Apply | `Enter` or click the selected card |
+| Apply to all screens | `Enter` or click the selected card |
+| Apply to this screen only | `Shift` + `Enter` or `Shift` + click |
+| Favorite | `Ctrl` + `F` |
+| Random | `Ctrl` + `R` |
 | Close | `Esc` or click outside |
 
 ## Wallpapers
@@ -48,7 +51,38 @@ hl.bind("ALT + W", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/wallpick"))
 2. Thumbnails are cached in `~/.cache/wallpick`.
 3. Light or dark is detected from brightness. A folder named `light/` or `dark/` overrides it.
 
-## Blurred background (optional)
+## Settings
+
+`~/.config/wallpick/config`, applied as soon as you save:
+
+```ini
+# Look
+card_width = 620        # selected card, px
+strip_width = 140       # other cards, px
+height = 0.56           # share of the screen
+slant = -0.22           # 0 = straight cards
+radius = 14             # corner radius
+accent = auto           # auto = from the selected wallpaper, or a color like #cba6f7
+
+# Background
+background = wallpaper  # wallpaper = blurred preview, desktop = see-through
+blur = 0.8              # 0 to 1
+dim = 0.5               # 0 to 1
+
+# Animation
+speed = 1.0             # 2 = twice as fast
+slide_in = true
+zoom = true             # slow zoom on the selected card
+
+# Show or hide
+show_tabs = true
+show_search = true      # typing still searches when hidden
+show_hints = true
+```
+
+## Blur your real desktop instead (optional)
+
+Set `background = desktop`, then let your compositor do the blur. On Hyprland:
 
 ```lua
 hl.layer_rule({ match = { namespace = "wallpick" }, blur = true })
@@ -74,7 +108,7 @@ export WALLPICK_SET="my-wallpaper-command --flag"   # the file path is added at 
 ## Uninstall
 
 ```bash
-rm -rf ~/.local/share/wallpick ~/.local/bin/wallpick ~/.config/quickshell/wallpick ~/.cache/wallpick
+rm -rf ~/.local/share/wallpick ~/.local/bin/wallpick ~/.config/quickshell/wallpick ~/.cache/wallpick ~/.config/wallpick
 ```
 
 ## Credits

@@ -42,6 +42,8 @@ main() { # wrapped so `curl | bash` reads the whole script before running it
   mkdir -p "$HOME/.local/bin" "$conf"
   ln -sf "$dir/wallpick" "$HOME/.local/bin/wallpick"
   ln -sf "$dir/shell.qml" "$conf/shell.qml"
+  mkdir -p "$HOME/.config/wallpick"
+  [ -f "$HOME/.config/wallpick/config" ] || cp "$dir/config.example" "$HOME/.config/wallpick/config"
 
   "$HOME/.local/bin/wallpick" --index || true
   echo "Installed. Bind a key to: $HOME/.local/bin/wallpick"

@@ -1,0 +1,22 @@
+# Look
+card_width = 620        # selected card, px
+strip_width = 140       # other cards, px
+height = 0.56           # share of the screen
+slant = -0.22           # 0 = straight cards
+radius = 14             # corner radius
+accent = auto           # auto = from the selected wallpaper, or a color like #cba6f7
+
+# Background
+background = wallpaper  # wallpaper = blurred preview, desktop = see-through
+blur = 0.8              # 0 to 1
+dim = 0.5               # 0 to 1
+
+# Animation
+speed = 1.0             # 2 = twice as fast
+slide_in = true
+zoom = true             # slow zoom on the selected card
+
+# Show or hide
+show_tabs = true
+show_search = true      # typing still searches when hidden
+show_hints = true

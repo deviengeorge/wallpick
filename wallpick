@@ -1,38 +1,41 @@
 #!/usr/bin/env bash
 # Wallpaper picker: resident Quickshell carousel (~/.config/quickshell/wallpick).
 # Each call toggles it (bind to Alt+W). First call starts the daemon; later calls only show/hide it.
-# Flags: --index (rebuild thumbnails only), --set FILE (apply a wallpaper).
-# Env: WALL_DIR (folder), WALLPICK_SET (your own set command, gets the file as last argument).
+# Flags: --index (rebuild thumbnails only), --set FILE [MONITOR] (apply a wallpaper).
+# Settings: ~/.config/wallpick/config, favorites next to it.
+# Env: WALL_DIR (folder), WALLPICK_SET (your own set command, gets the file as last argument
+# and the monitor, if one was chosen, in WALLPICK_MONITOR).
 set -euo pipefail
 shell="$HOME/.config/quickshell/wallpick"
 dir="${WALL_DIR:-$HOME/Pictures/wallpapers}"
 cache="$HOME/.cache/wallpick"
-mkdir -p "$cache"
+mkdir -p "$cache" "$HOME/.config/wallpick"
+touch "$HOME/.config/wallpick/favorites"
 
 # Apply with whatever wallpaper tool is running or installed.
 apply() {
-  local f=$1
+  local f=$1 m=${2:-} # empty monitor = all; KDE and feh always set all
   printf '%s' "$f" > "$cache/current"
-  if [[ -n ${WALLPICK_SET:-} ]]; then $WALLPICK_SET "$f"
-  elif noctalia msg wallpaper-get &>/dev/null; then noctalia msg wallpaper-set "$f"
-  elif awww query &>/dev/null; then awww img "$f"
-  elif swww query &>/dev/null; then swww img "$f"
+  if [[ -n ${WALLPICK_SET:-} ]]; then WALLPICK_MONITOR=$m $WALLPICK_SET "$f"
+  elif noctalia msg wallpaper-get &>/dev/null; then noctalia msg wallpaper-set ${m:+"$m"} "$f"
+  elif awww query &>/dev/null; then awww img ${m:+-o "$m"} "$f"
+  elif swww query &>/dev/null; then swww img ${m:+-o "$m"} "$f"
   elif pgrep -x hyprpaper >/dev/null; then
     hyprctl hyprpaper preload "$f" >/dev/null || true # older hyprpaper needs it, newer rejects it
-    hyprctl hyprpaper wallpaper ",$f"
-  elif [[ -n ${SWAYSOCK:-} ]]; then swaymsg "output * bg \"$f\" fill"
+    hyprctl hyprpaper wallpaper "$m,$f"
+  elif [[ -n ${SWAYSOCK:-} ]]; then swaymsg "output ${m:-*} bg \"$f\" fill"
   elif [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]]; then plasma-apply-wallpaperimage "$f"
   elif [[ -z ${WAYLAND_DISPLAY:-} ]] && command -v feh >/dev/null; then feh --bg-fill "$f"
   elif command -v swaybg >/dev/null; then
     pkill -x swaybg || true
-    setsid -f swaybg -i "$f" -m fill >/dev/null 2>&1
+    setsid -f swaybg -o "${m:-*}" -i "$f" -m fill >/dev/null 2>&1 # ponytail: one swaybg, other screens lose theirs
   else
     notify-send wallpick "No wallpaper tool found. Install swww or swaybg, or set WALLPICK_SET." || true
     return 1
   fi
 }
 if [[ ${1:-} == --set ]]; then
-  apply "$2"
+  apply "$2" "${3:-}"
   exit
 fi
 

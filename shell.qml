@@ -1,17 +1,70 @@
 // Wallpaper picker: skewed card carousel. Launched by the wallpick script.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Widgets
 
 ShellRoot {
     id: root
     property string current: ""
-    readonly property real skew: -0.22
-    readonly property int bigW: 620
+    // Settings: ~/.config/wallpick/config (key = value), reloaded on save. See config.example.
+    readonly property string confDir: Quickshell.env("HOME") + "/.config/wallpick"
+    FileView { id: confFile; path: root.confDir + "/config"; blockLoading: true; watchChanges: true; printErrors: false; onFileChanged: reload() }
+    readonly property var conf: {
+        const c = {};
+        for (const line of confFile.text().split("\n")) {
+            const m = line.match(/^\s*([a-z_]+)\s*=\s*(.*?)(\s+#.*)?\s*$/);
+            if (m) c[m[1]] = m[2];
+        }
+        return c;
+    }
+    function num(key, fallback) { const v = parseFloat(conf[key]); return isNaN(v) ? fallback : v; }
+    function flag(key, fallback) { return conf[key] === undefined ? fallback : conf[key] === "true"; }
+
+    readonly property real skew: num("slant", -0.22)
+    readonly property int bigW: num("card_width", 620)
+    readonly property int smallW: num("strip_width", 140)
+    readonly property real speed: Math.max(num("speed", 1), 0.1)
+    function ms(t) { return t / speed; }
+
+    // accent = auto takes the brightest vivid color of the selected wallpaper
+    ColorQuantizer {
+        id: quantizer
+        source: (root.conf.accent ?? "auto") === "auto" && root.sel ? Qt.resolvedUrl("file://" + root.sel.thumb) : ""
+        depth: 3
+        rescaleSize: 64
+    }
+    readonly property color accent: {
+        if ((conf.accent ?? "auto") !== "auto") return conf.accent;
+        let best = null;
+        for (const c of quantizer.colors)
+            if (!best || c.hsvSaturation * c.hsvValue > best.hsvSaturation * best.hsvValue) best = c;
+        return best ? Qt.hsva(Math.max(best.hsvHue, 0), Math.min(best.hsvSaturation, 0.55), 1, 1) : "white";
+    }
+
+    // Favorites: one path per line
+    property var favs: []
+    FileView {
+        id: favFile
+        path: root.confDir + "/favorites"
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.favs = text().split("\n").filter(Boolean)
+    }
+    function toggleFav(w) {
+        if (!w) return;
+        favs = favs.includes(w.path) ? favs.filter(p => p !== w.path) : favs.concat(w.path);
+        favFile.setText(favs.join("\n") + "\n");
+    }
+    function random() {
+        if (walls.length > 1) list.currentIndex = (list.currentIndex + 1 + Math.floor(Math.random() * (walls.length - 1))) % walls.length;
+    }
+    property int openCount: 0
     property bool shown: Quickshell.env("WALLPICK_SHOW") === "1"
     property bool opening: true
-    readonly property var tones: ["all", "light", "dark"]
+    readonly property var tones: ["all", "light", "dark", "favorites"]
     property string tone: "all"
     function cycleTone(step) {
         tone = tones[(tones.indexOf(tone) + step + tones.length) % tones.length];
@@ -28,6 +81,7 @@ ShellRoot {
         list.currentIndex = Math.max(i, 0);
         list.positionViewAtIndex(list.currentIndex, ListView.Center);
         shown = true;
+        openCount++;
         Qt.callLater(() => { opening = false; input.forceActiveFocus(); });
     }
     function hide() { shown = false; }
@@ -64,35 +118,68 @@ ShellRoot {
         };
     })
     property string query: ""
-    readonly property var walls: all.filter(w => (tone === "all" || w.tone === tone)
+    readonly property var walls: all.filter(w => (tone === "all" || (tone === "favorites" ? favs.includes(w.path) : w.tone === tone))
         && (query === "" || (w.folder + " " + w.name).toLowerCase().includes(query.toLowerCase())))
     readonly property var sel: walls.length && list.currentIndex >= 0 ? walls[list.currentIndex] : null
 
     Process { id: setter; onExited: root.hide() }
-    function apply(w) {
+    // monitor = "" applies to every screen
+    function apply(w, monitor) {
         if (!w || setter.running) return;
         current = w.path;
-        setter.command = [Quickshell.env("HOME") + "/.local/bin/wallpick", "--set", w.path];
+        setter.command = [Quickshell.env("HOME") + "/.local/bin/wallpick", "--set", w.path, monitor ?? ""];
         setter.running = true;
     }
 
     PanelWindow {
-        visible: root.shown
+        id: win
+        visible: root.shown || stage.opacity > 0  // stay mapped while fading out
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         WlrLayershell.namespace: "wallpick"
 
         Item {
             id: stage
             anchors.fill: parent
             opacity: root.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: root.ms(180); easing.type: Easing.OutCubic } }
 
-            // Hyprland layer_rule blurs the real desktop behind this
-            Rectangle { anchors.fill: parent; color: "#0a0a0f"; opacity: 0.55 }
+            // background = wallpaper: blurred preview of the selection, crossfading.
+            // background = desktop: see-through, blur comes from your compositor.
+            Item {
+                id: backdrop
+                anchors.fill: parent
+                visible: false
+                readonly property string src: (root.conf.background ?? "wallpaper") === "wallpaper" && root.sel ? "file://" + root.sel.thumb : ""
+                property bool flip: false
+                onSrcChanged: { flip = !flip; (flip ? first : second).source = src; }
+                Component.onCompleted: first.source = second.source = src
+                Image {
+                    id: first
+                    anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                    opacity: backdrop.flip ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: root.ms(450) } }
+                }
+                Image {
+                    id: second
+                    anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                    opacity: backdrop.flip ? 0 : 1
+                    Behavior on opacity { NumberAnimation { duration: root.ms(450) } }
+                }
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: backdrop
+                visible: backdrop.src !== ""
+                autoPaddingEnabled: false
+                blurEnabled: true
+                blurMax: 64
+                blur: root.num("blur", 0.8)
+            }
+            Rectangle { anchors.fill: parent; color: "#0a0a0f"; opacity: root.num("dim", 0.5) }
             // Also catches scroll anywhere: mouse wheel and two-finger swipe, either axis.
             // Touchpads send many small deltas, so accumulate to one card per wheel notch (120).
             MouseArea {
@@ -109,6 +196,7 @@ ShellRoot {
 
             // All / Light / Dark tabs
             Row {
+                visible: root.flag("show_tabs", true)
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: search.top; anchors.bottomMargin: 16
                 spacing: 8
@@ -118,12 +206,12 @@ ShellRoot {
                         required property string modelData
                         readonly property bool on: root.tone === modelData
                         width: 96; height: 34; radius: 17
-                        color: on ? "#e6ffffff" : "#1fffffff"
+                        color: on ? root.accent : "#1fffffff"
                         border.color: "#33ffffff"; border.width: on ? 0 : 1
                         Behavior on color { ColorAnimation { duration: 160 } }
                         Text {
                             anchors.centerIn: parent
-                            text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
+                            text: modelData === "favorites" ? "★ Favs" : modelData.charAt(0).toUpperCase() + modelData.slice(1)
                             color: parent.on ? "#111" : "#ccffffff"
                             font.pixelSize: 14; font.weight: Font.DemiBold
                         }
@@ -139,6 +227,7 @@ ShellRoot {
             // Search pill
             Rectangle {
                 id: search
+                opacity: root.flag("show_search", true) || input.text ? 1 : 0  // still typable when hidden
                 width: 440; height: 50; radius: 25
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: list.top; anchors.bottomMargin: 56
@@ -170,7 +259,10 @@ ShellRoot {
                         else if (e.key === Qt.Key_Right || e.key === Qt.Key_Tab) list.incrementCurrentIndex();
                         else if (e.key === Qt.Key_Up) root.cycleTone(-1);
                         else if (e.key === Qt.Key_Down) root.cycleTone(1);
-                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.apply(root.sel);
+                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
+                            root.apply(root.sel, e.modifiers & Qt.ShiftModifier ? win.screen.name : "");
+                        else if (e.key === Qt.Key_R && e.modifiers & Qt.ControlModifier) root.random();
+                        else if (e.key === Qt.Key_F && e.modifiers & Qt.ControlModifier) root.toggleFav(root.sel);
                         else return;
                         e.accepted = true;
                     }
@@ -188,7 +280,7 @@ ShellRoot {
                 id: list
                 anchors.centerIn: parent
                 width: parent.width
-                height: Math.min(parent.height * 0.56, 640)
+                height: parent.height * root.num("height", 0.56)
                 orientation: ListView.Horizontal
                 spacing: 16
                 model: root.walls
@@ -196,7 +288,7 @@ ShellRoot {
                 highlightRangeMode: ListView.StrictlyEnforceRange
                 preferredHighlightBegin: (width - root.bigW) / 2
                 preferredHighlightEnd: (width + root.bigW) / 2
-                highlightMoveDuration: root.opening ? 0 : 420
+                highlightMoveDuration: root.opening ? 0 : root.ms(420)
                 cacheBuffer: 1600
                 scale: stage.opacity * 0.03 + 0.97
 
@@ -205,16 +297,41 @@ ShellRoot {
                     required property var modelData
                     required property int index
                     readonly property bool cur: ListView.isCurrentItem
-                    width: cur ? root.bigW : 140
+                    width: cur ? root.bigW : root.smallW
+
+                    // Slide in from below on open, the selected card first
+                    property real enter: 1
+                    opacity: enter
+                    transform: Translate { y: (1 - card.enter) * 90 }
+                    SequentialAnimation {
+                        id: intro
+                        PropertyAction { target: card; property: "enter"; value: 0 }
+                        PauseAnimation { duration: root.ms(Math.min(Math.abs(card.index - list.currentIndex), 8) * 45) }
+                        NumberAnimation { target: card; property: "enter"; to: 1; duration: root.ms(420); easing.type: Easing.OutQuint }
+                    }
+                    function play() { if (root.flag("slide_in", true)) intro.restart(); }
+                    Component.onCompleted: if (root.opening) play()
+                    Connections { target: root; function onOpenCountChanged() { card.play(); } }
+
+                    // Slow zoom on the selected card, only while the picker is open
+                    property real drift: 0
+                    SequentialAnimation on drift {
+                        running: card.cur && root.shown && root.flag("zoom", true)
+                        loops: Animation.Infinite
+                        onStopped: card.drift = 0
+                        NumberAnimation { from: 0; to: 0.09; duration: root.ms(9000); easing.type: Easing.InOutSine }
+                        NumberAnimation { from: 0.09; to: 0; duration: root.ms(9000); easing.type: Easing.InOutSine }
+                    }
                     height: ListView.view.height
                     z: cur ? 2 : 1
-                    Behavior on width { enabled: !root.opening; NumberAnimation { duration: 420; easing.type: Easing.OutQuint } }
+                    Behavior on width { enabled: !root.opening; NumberAnimation { duration: root.ms(420); easing.type: Easing.OutQuint } }
 
                     // Parallelogram clip; image inside is counter-skewed so it stays straight
-                    Item {
+                    ClippingRectangle {
                         id: slant
                         anchors.fill: parent
-                        clip: true
+                        radius: root.num("radius", 14)
+                        color: "transparent"
                         transform: Matrix4x4 {
                             matrix: Qt.matrix4x4(1, root.skew, 0, -root.skew * slant.height / 2,
                                                  0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -228,8 +345,9 @@ ShellRoot {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             sourceSize.height: 720
-                            scale: card.cur ? 1.0 : 1.08
-                            Behavior on scale { NumberAnimation { duration: 600; easing.type: Easing.OutQuint } }
+                            property real rest: card.cur ? 1.0 : 1.08
+                            Behavior on rest { NumberAnimation { duration: root.ms(600); easing.type: Easing.OutQuint } }
+                            scale: rest + card.drift
                             transform: Matrix4x4 {
                                 matrix: Qt.matrix4x4(1, -root.skew, 0, root.skew * slant.height / 2,
                                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -254,10 +372,17 @@ ShellRoot {
                         Rectangle {
                             anchors.fill: parent
                             color: "transparent"
-                            border.width: 3; border.color: "white"
+                            border.width: 3; border.color: root.accent; radius: slant.radius
                             opacity: card.cur ? 0.85 : 0
                             Behavior on opacity { NumberAnimation { duration: 320 } }
                         }
+                    }
+
+                    Text {
+                        visible: root.favs.includes(card.modelData.path)
+                        anchors { top: parent.top; right: parent.right; topMargin: 20; rightMargin: card.cur ? 44 : 30 }
+                        text: "★"; color: root.accent; font.pixelSize: 22
+                        style: Text.Outline; styleColor: "#80000000"
                     }
 
                     Column {
@@ -313,7 +438,7 @@ ShellRoot {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: card.cur ? root.apply(card.modelData) : list.currentIndex = card.index
+                        onClicked: m => card.cur ? root.apply(card.modelData, m.modifiers & Qt.ShiftModifier ? win.screen.name : "") : list.currentIndex = card.index
                     }
                 }
             }
@@ -321,14 +446,15 @@ ShellRoot {
             Text {
                 anchors.centerIn: list
                 visible: !root.walls.length
-                text: "No match"
+                text: root.tone === "favorites" && !root.query ? "No favorites yet. Ctrl+F adds one." : "No match"
                 color: "#99ffffff"; font.pixelSize: 22
             }
 
             Text {
+                visible: root.flag("show_hints", true)
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: list.bottom; anchors.topMargin: 48
-                text: "← → / scroll  browse     ↑  ↓  all / light / dark     ⏎  apply     esc  close     type to search"
+                text: "← → / scroll  browse     ↑  ↓  tabs     ⏎  apply  (⇧ this screen)     ctrl+f  favorite     ctrl+r  random     esc  close"
                 color: "#66ffffff"; font.pixelSize: 13; font.letterSpacing: 1
             }
         }
