@@ -46,6 +46,7 @@ main() { # wrapped so `curl | bash` reads the whole script before running it
   [ -f "$HOME/.config/wallpick/config" ] || cp "$dir/config.example" "$HOME/.config/wallpick/config"
 
   "$HOME/.local/bin/wallpick" --index || true
+  qs -p "$conf" kill >/dev/null 2>&1 || true # an update takes effect on the next open
   echo "Installed. Bind a key to: $HOME/.local/bin/wallpick"
 }
 main

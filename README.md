@@ -60,7 +60,7 @@ hl.bind("ALT + W", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/wallpick"))
 card_width = 620        # selected card, px
 strip_width = 140       # other cards, px
 height = 0.56           # share of the screen
-slant = -0.22           # 0 = straight cards
+slant = -0.1            # 0 = straight cards
 radius = 14             # corner radius
 accent = auto           # auto = from the selected wallpaper, or a color like #cba6f7
 

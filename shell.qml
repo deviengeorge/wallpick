@@ -23,7 +23,7 @@ ShellRoot {
     function num(key, fallback) { const v = parseFloat(conf[key]); return isNaN(v) ? fallback : v; }
     function flag(key, fallback) { return conf[key] === undefined ? fallback : conf[key] === "true"; }
 
-    readonly property real skew: num("slant", -0.22)
+    readonly property real skew: num("slant", -0.1)
     readonly property int bigW: num("card_width", 620)
     readonly property int smallW: num("strip_width", 140)
     readonly property real speed: Math.max(num("speed", 1), 0.1)
@@ -404,7 +404,9 @@ ShellRoot {
                         readonly property bool fav: root.favs.includes(card.modelData.path)
                         anchors.top: parent.top; anchors.topMargin: 18
                         anchors.left: parent.left
-                        anchors.leftMargin: (1 - card.open) * ((card.width - width) / 2 + 22) + card.open * 72
+                        // how far the slant pushes the card's edge sideways at badge height
+                        readonly property real lean: -root.skew * (card.height / 2 - 33)
+                        anchors.leftMargin: lean + (1 - card.open) * (card.width - width) / 2 + card.open * 14
                         height: 30; radius: 15
                         width: Math.max(badgeRow.implicitWidth + (card.open > 0.6 ? 24 : 16), 30)
                         clip: true
