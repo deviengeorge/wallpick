@@ -9,8 +9,8 @@ using Windows.UI;
 namespace Wallpick;
 
 /// <summary>
-/// One slanted card: skewed rounded rectangles for picture, shade and border (the picture brush is
-/// counter-skewed so it stays straight), with upright badge and title on top.
+/// One slanted card: a skewed, rounded, clipped box holding a counter-skewed picture (so it stays
+/// straight), shade and border rectangles over it, and upright badge and title on top.
 /// </summary>
 sealed class Card
 {
@@ -18,7 +18,10 @@ sealed class Card
     readonly Wall wall;
     readonly double slant, radius;
     readonly Grid slab = new();
-    readonly Rectangle picture = new(), shade = new(), fadeOut = new(), frame = new() { StrokeThickness = 3 };
+    readonly Rectangle shade = new(), fadeOut = new(), frame = new() { StrokeThickness = 3 };
+    readonly Image picture = new() { Stretch = Stretch.UniformToFill };
+    readonly Border window = new();
+    readonly RectangleGeometry bounds = new();
     readonly CompositeTransform skew = new(), image = new();
     readonly StackPanel title = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Spacing = 2 };
     readonly TextBlock name = Text("", 26, 0xFF), folder = Text("", 12, 0xBB);
@@ -39,12 +42,14 @@ sealed class Card
         this.slant = slant;
         radius = config.Number("radius", 14);
 
-        picture.Fill = new ImageBrush
-        {
-            ImageSource = new BitmapImage { DecodePixelHeight = 720, UriSource = new Uri(wall.Path) },
-            Stretch = Stretch.UniformToFill,
-            Transform = image,
-        };
+        picture.Source = new BitmapImage { DecodePixelHeight = 720, UriSource = new Uri(wall.Path) };
+        picture.RenderTransform = image;
+        var canvas = new Canvas();
+        canvas.Children.Add(picture);
+        window.Child = canvas;
+        window.CornerRadius = new CornerRadius(radius);
+        window.Clip = bounds; // also clips when the radius is 0
+        slab.Children.Add(window);
         shade.Fill = Brush(255, 0, 0, 0);
         var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0.65), EndPoint = new Point(0, 1) };
         gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, 0, 0, 0), Offset = 0 });
@@ -52,7 +57,7 @@ sealed class Card
         fadeOut.Fill = gradient;
         var accent = config.Text("accent", "auto");
         frame.Stroke = new SolidColorBrush(accent == "auto" ? wall.Accent : Library.Parse(accent));
-        foreach (var rectangle in new[] { picture, shade, fadeOut, frame })
+        foreach (var rectangle in new[] { shade, fadeOut, frame })
         {
             rectangle.RadiusX = rectangle.RadiusY = radius;
             slab.Children.Add(rectangle);
@@ -94,9 +99,15 @@ sealed class Card
         skew.CenterY = height / 2;
         // undo the card's skew on the picture, and overscale so the corners stay covered
         image.SkewX = -angle;
-        image.CenterX = width / 2;
+        // wider than the card by the lean, so the corners stay covered
+        var wide = width + Math.Abs(slant) * height;
+        picture.Width = wide;
+        picture.Height = height;
+        Canvas.SetLeft(picture, (width - wide) / 2);
+        image.CenterX = wide / 2;
         image.CenterY = height / 2;
-        image.ScaleX = image.ScaleY = 1 + Math.Abs(slant) * height / Math.Max(width, 1) + (1 - open) * 0.08 + drift;
+        image.ScaleX = image.ScaleY = 1 + (1 - open) * 0.08 + drift;
+        bounds.Rect = new Rect(0, 0, width, height);
 
         shade.Opacity = 0.5 * (1 - open);
         fadeOut.Opacity = frame.Opacity = open;

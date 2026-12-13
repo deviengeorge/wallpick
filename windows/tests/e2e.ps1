@@ -38,6 +38,8 @@ Keys '%w' 1
 Shot '1a-opening'
 Start-Sleep 8
 Shot '1-picker'
+Start-Sleep 6
+Shot '1b-later'
 Keys '{RIGHT}'
 Keys '^f'
 Shot '2-favorite'
