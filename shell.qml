@@ -298,6 +298,9 @@ ShellRoot {
                     required property int index
                     readonly property bool cur: ListView.isCurrentItem
                     width: cur ? root.bigW : root.smallW
+                    // 0 = closed strip, 1 = open card. Labels follow this, so they never outrun the card.
+                    readonly property real open: Math.max(0, Math.min(1, (width - root.smallW) / (root.bigW - root.smallW)))
+                    readonly property real labels: Math.max(0, (open - 0.6) / 0.4)
 
                     // Slide in from below on open, the selected card first
                     property real enter: 1
@@ -378,28 +381,19 @@ ShellRoot {
                         }
                     }
 
-                    Text {
-                        visible: root.favs.includes(card.modelData.path)
-                        anchors { top: parent.top; right: parent.right; topMargin: 20; rightMargin: card.cur ? 44 : 30 }
-                        text: "★"; color: root.accent; font.pixelSize: 22
-                        style: Text.Outline; styleColor: "#80000000"
-                    }
-
                     Column {
                         anchors.left: parent.left; anchors.leftMargin: 44
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: card.cur ? 30 : 10
-                        opacity: card.cur ? 1 : 0
+                        anchors.bottomMargin: 10 + 20 * card.open
+                        opacity: card.labels
                         spacing: 4
-                        Behavior on opacity { NumberAnimation { duration: root.ms(180) } }
-                        Behavior on anchors.bottomMargin { NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
                         Text {
                             text: card.modelData.folder.toUpperCase()
                             color: "#bbffffff"; font.pixelSize: 12; font.letterSpacing: 3; font.weight: Font.DemiBold
                         }
                         Text {
                             text: card.modelData.name
-                            width: root.bigW - 120; elide: Text.ElideRight
+                            width: Math.max(card.width - 120, 0); elide: Text.ElideRight
                             color: "white"; font.pixelSize: 26; font.weight: Font.Bold
                         }
                     }
@@ -407,15 +401,15 @@ ShellRoot {
                     // Light / Dark badge: full pill on the selected card, icon only on the rest
                     Rectangle {
                         readonly property bool light: card.modelData.tone === "light"
+                        readonly property bool fav: root.favs.includes(card.modelData.path)
                         anchors.top: parent.top; anchors.topMargin: 18
                         anchors.left: parent.left
-                        anchors.leftMargin: card.cur ? 72 : (card.width - width) / 2 + 22
+                        anchors.leftMargin: (1 - card.open) * ((card.width - width) / 2 + 22) + card.open * 72
                         height: 30; radius: 15
-                        width: card.cur ? badgeRow.implicitWidth + 24 : 30
+                        width: Math.max(badgeRow.implicitWidth + (card.open > 0.6 ? 24 : 16), 30)
+                        clip: true
                         color: light ? "#f2ffffff" : "#d9101014"
                         border.color: light ? "#22000000" : "#33ffffff"; border.width: 1
-                        Behavior on width { NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
-                        Behavior on anchors.leftMargin { NumberAnimation { duration: root.ms(200); easing.type: Easing.OutQuint } }
                         Row {
                             id: badgeRow
                             anchors.centerIn: parent
@@ -426,10 +420,17 @@ ShellRoot {
                                 font.pixelSize: 15
                             }
                             Text {
-                                visible: card.cur
+                                visible: card.open > 0.6
                                 text: parent.parent.light ? "Light" : "Dark"
                                 color: parent.parent.light ? "#111" : "white"
                                 font.pixelSize: 13; font.weight: Font.DemiBold
+                            }
+                            // Favorite star lives in the badge, so it never collides on narrow cards
+                            Text {
+                                visible: parent.parent.fav
+                                text: "★"
+                                color: parent.parent.light ? "#d08a00" : "#ffc64d"
+                                font.pixelSize: 15
                             }
                         }
                     }
