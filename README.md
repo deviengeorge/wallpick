@@ -4,9 +4,9 @@
 
 # wallpick
 
-**A full screen wallpaper carousel for Hyprland.** Scroll, search, apply.
+**A full screen wallpaper carousel for Linux.** Scroll, search, apply.
 
-Built with [Quickshell](https://quickshell.outfoxxed.me), applies wallpapers through [Noctalia](https://noctalia.dev).
+Built with [Quickshell](https://quickshell.org). Works with Hyprland, Sway, Niri, river, KDE Plasma and other layer-shell desktops.
 
 <img src="docs/screenshot.png" width="100%" alt="wallpick showing a slanted carousel of wallpapers with search and All, Light and Dark tabs">
 
@@ -15,8 +15,10 @@ Built with [Quickshell](https://quickshell.outfoxxed.me), applies wallpapers thr
 ## Install
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/deviengeorge/wallpick/main/install.sh)
+curl -fsSL https://raw.githubusercontent.com/deviengeorge/wallpick/main/install.sh | bash
 ```
+
+The installer adds Quickshell and libvips with your package manager (asks for your password). Set `WALLPICK_NO_DEPS=1` to skip that.
 
 Then bind a key to it:
 
@@ -53,12 +55,21 @@ hl.layer_rule({ match = { namespace = "wallpick" }, blur = true })
 hl.layer_rule({ match = { namespace = "wallpick" }, no_anim = true })
 ```
 
+## Sets wallpapers with
+
+The first one that is running or installed: Noctalia, awww, swww, hyprpaper, Sway, KDE Plasma, feh (X11), swaybg.
+
+Anything else:
+
+```bash
+export WALLPICK_SET="my-wallpaper-command --flag"   # the file path is added at the end
+```
+
 ## Needs
 
-1. Hyprland or another wlroots compositor with layer-shell
-2. `quickshell`
-3. Noctalia v5 (`noctalia msg`)
-4. `libvips` (`vipsthumbnail`, `vips`)
+1. A desktop with layer-shell support, or X11. **GNOME on Wayland is not supported.**
+2. `quickshell` ([install guide](https://quickshell.org/docs/guide/install-setup/); Debian and Ubuntu may need to build it)
+3. `libvips` or ImageMagick
 
 ## Uninstall
 

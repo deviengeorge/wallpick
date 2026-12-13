@@ -1,20 +1,61 @@
 #!/usr/bin/env bash
-# Wallpaper picker: resident Quickshell carousel (~/.config/quickshell/wallpick), sets via Noctalia.
+# Wallpaper picker: resident Quickshell carousel (~/.config/quickshell/wallpick).
 # Each call toggles it (bind to Alt+W). First call starts the daemon; later calls only show/hide it.
-# Opens on the Light/Dark tab matching the current theme mode; Up/Down switch All/Light/Dark.
+# Flags: --index (rebuild thumbnails only), --set FILE (apply a wallpaper).
+# Env: WALL_DIR (folder), WALLPICK_SET (your own set command, gets the file as last argument).
 set -euo pipefail
 shell="$HOME/.config/quickshell/wallpick"
 dir="${WALL_DIR:-$HOME/Pictures/wallpapers}"
 cache="$HOME/.cache/wallpick"
 mkdir -p "$cache"
 
+# Apply with whatever wallpaper tool is running or installed.
+apply() {
+  local f=$1
+  printf '%s' "$f" > "$cache/current"
+  if [[ -n ${WALLPICK_SET:-} ]]; then $WALLPICK_SET "$f"
+  elif noctalia msg wallpaper-get &>/dev/null; then noctalia msg wallpaper-set "$f"
+  elif awww query &>/dev/null; then awww img "$f"
+  elif swww query &>/dev/null; then swww img "$f"
+  elif pgrep -x hyprpaper >/dev/null; then
+    hyprctl hyprpaper preload "$f" >/dev/null || true # older hyprpaper needs it, newer rejects it
+    hyprctl hyprpaper wallpaper ",$f"
+  elif [[ -n ${SWAYSOCK:-} ]]; then swaymsg "output * bg \"$f\" fill"
+  elif [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]]; then plasma-apply-wallpaperimage "$f"
+  elif [[ -z ${WAYLAND_DISPLAY:-} ]] && command -v feh >/dev/null; then feh --bg-fill "$f"
+  elif command -v swaybg >/dev/null; then
+    pkill -x swaybg || true
+    setsid -f swaybg -i "$f" -m fill >/dev/null 2>&1
+  else
+    notify-send wallpick "No wallpaper tool found. Install swww or swaybg, or set WALLPICK_SET." || true
+    return 1
+  fi
+}
+if [[ ${1:-} == --set ]]; then
+  apply "$2"
+  exit
+fi
+
 # Show first (instant); refresh index after, picked up on next open.
 if [[ ${1:-} != --index ]]; then
-  cur="$(noctalia msg wallpaper-get 2>/dev/null || true)"
+  cur="$(noctalia msg wallpaper-get 2>/dev/null || cat "$cache/current" 2>/dev/null || true)"
   mode="$(noctalia msg theme-mode-get 2>/dev/null || echo all)"
   qs -p "$shell" ipc call wallpick toggle "$cur" "$mode" 2>/dev/null ||
     WALLPICK_SHOW=1 WALLPICK_CURRENT="$cur" WALLPICK_MODE="$mode" qs -p "$shell" -d >/dev/null 2>&1
 fi
+
+# libvips if present (fast), else ImageMagick.
+IM=$(command -v magick || command -v convert || true)
+export IM
+thumb() { # source, output
+  if command -v vipsthumbnail >/dev/null; then VIPS_WARNING=0 vipsthumbnail "$1" -s 1280x720 -o "$2[Q=85]"
+  else "$IM" "$1" -auto-orient -thumbnail '1280x720>' -quality 85 "$2"; fi 2>/dev/null || true
+}
+brightness() { # thumb -> mean 0-255
+  if command -v vips >/dev/null; then VIPS_WARNING=0 vips avg "$1"
+  else "$IM" "$1" -colorspace Gray -format '%[fx:mean*255]' info:; fi
+}
+export -f thumb
 
 # Index + thumbnails; only missing thumbs are generated (in parallel, in background).
 # ponytail: thumb name = path; replaced-in-place file keeps old thumb, delete ~/.cache/wallpick to refresh
@@ -27,14 +68,14 @@ while IFS= read -r -d '' f; do
 done < <(find "$dir" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 | sort -z)
 if ((${#missing[@]})); then
   printf '%s\0' "${missing[@]}" |
-    VIPS_WARNING=0 xargs -0 -n2 -P"$(nproc)" sh -c 'vipsthumbnail "$0" -s 1280x720 -o "$1[Q=85]" 2>/dev/null || true'
+    xargs -0 -n2 -P"$(nproc)" bash -c 'thumb "$0" "$1"'
 fi
 
 # Light/dark tag = mean brightness of the thumb (0-255), cached next to it.
 # ponytail: plain average, threshold 128; a folder named light/ or dark/ overrides it.
 for ((i = 0; i < ${#pairs[@]}; i += 2)); do
   t=${pairs[i]}
-  [[ -f $t.lum || ! -f $t ]] || VIPS_WARNING=0 vips avg "$t" > "$t.lum" 2>/dev/null || true
+  [[ -f $t.lum || ! -f $t ]] || brightness "$t" > "$t.lum" 2>/dev/null || rm -f "$t.lum"
 done
 for ((i = 0; i < ${#pairs[@]}; i += 2)); do
   t=${pairs[i]} f=${pairs[i+1]}

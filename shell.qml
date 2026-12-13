@@ -72,7 +72,7 @@ ShellRoot {
     function apply(w) {
         if (!w || setter.running) return;
         current = w.path;
-        setter.command = ["noctalia", "msg", "wallpaper-set", w.path];
+        setter.command = [Quickshell.env("HOME") + "/.local/bin/wallpick", "--set", w.path];
         setter.running = true;
     }
 
